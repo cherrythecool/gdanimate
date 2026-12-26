@@ -339,6 +339,9 @@ func _draw_2d_performance(
 		var layer_frame := layer.frames[layer.frame_indexes[frame]]
 		for element: TextureAtlasFrameElement in layer_frame.elements:
 			if element is TextureAtlasSprite:
+				if element.key not in spritemap:
+					continue
+
 				var texture := spritemap[element.key]
 				texture.filter_clip = clip_texture_uvs
 				element.draw(target, {
@@ -397,6 +400,9 @@ func _draw_2d_full(
 			state.bounding_box = start_bounds
 
 			if element is TextureAtlasSprite:
+				if element.key not in spritemap:
+					continue
+
 				var texture := spritemap[element.key]
 				texture.filter_clip = clip_texture_uvs
 

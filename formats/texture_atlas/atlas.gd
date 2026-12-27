@@ -247,6 +247,7 @@ func draw_2d(target: AnimateSymbol2D) -> void:
 			state.texture_filter = target.texture_filter as RenderingServer.CanvasItemTextureFilter
 			state.texture_repeat = target.texture_repeat as RenderingServer.CanvasItemTextureRepeat
 			state.light_mask = target.light_mask
+			state.visibility_layer = target.visibility_layer
 			state.backbuffer_transform = target._get_backbuffer_transform() * transform
 			state.bounding_box_cache = target._cached_rects
 			state.color_matrix.color_multipliers = target.self_modulate

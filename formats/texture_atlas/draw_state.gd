@@ -9,6 +9,7 @@ var item_pool_index: int = 0
 var texture_filter: RenderingServer.CanvasItemTextureFilter
 var texture_repeat: RenderingServer.CanvasItemTextureRepeat
 var light_mask: int = 1
+var visibility_layer: int = 1
 
 var materials: Dictionary[StringName, Material] = {}
 
@@ -124,6 +125,7 @@ func _apply_item_parameters(rid: RID) -> void:
 		)
 
 	RenderingServer.canvas_item_set_light_mask(rid, light_mask)
+	RenderingServer.canvas_item_set_visibility_layer(rid, visibility_layer)
 	RenderingServer.canvas_item_set_default_texture_filter(rid, texture_filter)
 	RenderingServer.canvas_item_set_default_texture_repeat(rid, texture_repeat)
 

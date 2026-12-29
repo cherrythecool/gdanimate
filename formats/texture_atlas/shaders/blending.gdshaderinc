@@ -31,8 +31,8 @@ instance uniform int blend_mode : hint_enum(
 ) = 10;
 
 // most from https://godotshaders.com/snippet/blending-modes/
-#define __BLEND__(MODE, CALCULATION) if (blend_mode == MODE) {\
-	color.rgb = CALCULATION;\
+#define __BLEND__(MODE, CALCULATION) if (blend_mode == MODE) { \
+	color.rgb = CALCULATION; \
 }
 
 vec4 apply_blend_mode(vec4 color, vec4 screen_color) {

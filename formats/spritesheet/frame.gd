@@ -1,5 +1,5 @@
 @tool
-class_name SparrowAtlasFrame
+class_name SpritesheetAtlasFrame
 extends Resource
 
 
@@ -9,15 +9,15 @@ extends Resource
 @export var rotated := false
 
 
-static func sort_by_name(a: SparrowAtlasFrame, b: SparrowAtlasFrame) -> bool:
+static func sort_by_name(a: SpritesheetAtlasFrame, b: SpritesheetAtlasFrame) -> bool:
 	return String(a.name) < String(b.name)
 
 
 static func get_filtered_frame(
 	prefix: String,
 	frame: int,
-	atlas: SparrowAtlas,
-) -> SparrowAtlasFrame:
+	atlas: SpritesheetAtlas,
+) -> SpritesheetAtlasFrame:
 	var frame_cache: Dictionary[String, Array] = atlas._internal_frames_cache
 
 	if atlas.frames.is_empty():
@@ -25,7 +25,7 @@ static func get_filtered_frame(
 	if not frame_cache.has(prefix):
 		frame_cache[prefix] = get_filtered_frames(prefix, atlas)
 
-	var filtered := frame_cache[prefix] as Array[SparrowAtlasFrame]
+	var filtered := frame_cache[prefix] as Array[SpritesheetAtlasFrame]
 	if filtered.is_empty():
 		return null
 	else:
@@ -34,12 +34,12 @@ static func get_filtered_frame(
 
 static func get_filtered_frames(
 	filter: String,
-	atlas: SparrowAtlas,
-) -> Array[SparrowAtlasFrame]:
+	atlas: SpritesheetAtlas,
+) -> Array[SpritesheetAtlasFrame]:
 	if filter.strip_edges().is_empty():
 		return atlas.frames.duplicate()
 	else:
-		return atlas.frames.filter(func(frame: SparrowAtlasFrame) -> bool:
+		return atlas.frames.filter(func(frame: SpritesheetAtlasFrame) -> bool:
 			if not atlas.symbols.has(filter):
 				return frame.name.begins_with(filter)
 
@@ -84,38 +84,6 @@ func draw_2d(canvas_item: RID, texture: Texture2D, draw_offset: Vector2) -> void
 	)
 
 
-func parse(xml: XMLParser) -> void:
-	name = xml.get_named_attribute_value_safe("name")
-	region = Rect2(
-		Vector2(
-			xml.get_named_attribute_value_safe("x").to_float(),
-			xml.get_named_attribute_value_safe("y").to_float(),
-		),
-		Vector2(
-			xml.get_named_attribute_value_safe("width").to_float(),
-			xml.get_named_attribute_value_safe("height").to_float(),
-		)
-	)
-
-	if xml.has_attribute("frameX") and xml.has_attribute("frameY"):
-		offset.position = Vector2(
-			xml.get_named_attribute_value_safe("frameX").to_float(),
-			xml.get_named_attribute_value_safe("frameY").to_float(),
-		)
-	else:
-		offset.position = Vector2.ZERO
-
-	if xml.has_attribute("frameWidth") and xml.has_attribute("frameHeight"):
-		offset.size = Vector2(
-			xml.get_named_attribute_value_safe("frameWidth").to_float(),
-			xml.get_named_attribute_value_safe("frameHeight").to_float(),
-		)
-	else:
-		offset.size = region.size
-
-	rotated = xml.get_named_attribute_value_safe("rotated") == "true"
-
-
 func get_bounding_box() -> Rect2:
 	if rotated:
 		return Rect2(
@@ -142,3 +110,71 @@ func get_name_array() -> Array[Variant]:
 		return [animation_name, numbers_string.to_int()]
 	else:
 		return [name]
+
+
+func _parse_sparrow(xml: XMLParser) -> void:
+	name = xml.get_named_attribute_value_safe("name")
+	region = Rect2(
+		Vector2(
+			xml.get_named_attribute_value_safe("x").to_float(),
+			xml.get_named_attribute_value_safe("y").to_float(),
+		),
+		Vector2(
+			xml.get_named_attribute_value_safe("width").to_float(),
+			xml.get_named_attribute_value_safe("height").to_float(),
+		)
+	)
+
+	if region.size == Vector2.ZERO and xml.has_attribute("w") and xml.has_attribute("h"):
+		region.size = Vector2(
+			xml.get_named_attribute_value_safe("w").to_float(),
+			xml.get_named_attribute_value_safe("h").to_float(),
+		)
+
+	if xml.has_attribute("frameX") and xml.has_attribute("frameY"):
+		offset.position = Vector2(
+			xml.get_named_attribute_value_safe("frameX").to_float(),
+			xml.get_named_attribute_value_safe("frameY").to_float(),
+		)
+	else:
+		offset.position = Vector2.ZERO
+
+	if xml.has_attribute("frameWidth") and xml.has_attribute("frameHeight"):
+		offset.size = Vector2(
+			xml.get_named_attribute_value_safe("frameWidth").to_float(),
+			xml.get_named_attribute_value_safe("frameHeight").to_float(),
+		)
+	else:
+		offset.size = region.size
+
+	rotated = xml.get_named_attribute_value_safe("rotated") == "true"
+
+
+func _parse_adobe_json(key: String, data: Dictionary) -> void:
+	var region_source: Dictionary = data.get("frame", {})
+	var offset_source: Dictionary = data.get("spriteSourceSize", {})
+
+	name = key
+	rotated = data.get("rotated", false) == true
+
+	region = Rect2(
+		Vector2(
+			float(region_source.get("x", 0)),
+			float(region_source.get("y", 0)),
+		),
+		Vector2(
+			float(region_source.get("w", 0)),
+			float(region_source.get("h", 0)),
+		)
+	)
+
+	offset = Rect2(
+		Vector2(
+			-float(offset_source.get("x", 0)),
+			-float(offset_source.get("y", 0)),
+		),
+		Vector2(
+			float(offset_source.get("w", 0)),
+			float(offset_source.get("h", 0)),
+		)
+	)

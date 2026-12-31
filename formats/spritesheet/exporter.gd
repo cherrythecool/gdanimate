@@ -1,14 +1,14 @@
 @tool
-class_name SparrowAtlasExporter
+class_name SpritesheetAtlasExporter
 extends Object
 
 
-static func export(atlas: SparrowAtlas) -> void:
+static func export(atlas: SpritesheetAtlas) -> void:
 	var state := ExporterState.new()
 	state.atlas = atlas
 
 	if atlas.frames.is_empty() or not is_instance_valid(atlas.texture):
-		printerr("Cannot export blank or invalid Sparrow atlas!")
+		printerr("Cannot export blank or invalid Spritesheet atlas!")
 		return
 
 	var sprite_frames := SpriteFrames.new()
@@ -26,7 +26,7 @@ static func export(atlas: SparrowAtlas) -> void:
 	sprite_frames.set_animation_speed(&" ", atlas.framerate)
 	sprite_frames.set_animation_loop(&" ", false)
 
-	for frame: SparrowAtlasFrame in atlas.frames:
+	for frame: SpritesheetAtlasFrame in atlas.frames:
 		add_frame_to_frames(frame, sprite_frames, " ", state)
 
 	var basename := atlas.source_path.get_basename()
@@ -46,16 +46,16 @@ static func add_symbol_to_frames(
 	sprite_frames: SpriteFrames,
 	state: ExporterState,
 ) -> void:
-	var filtered: Array[SparrowAtlasFrame] = SparrowAtlasFrame.get_filtered_frames(symbol, state.atlas)
+	var filtered: Array[SpritesheetAtlasFrame] = SpritesheetAtlasFrame.get_filtered_frames(symbol, state.atlas)
 	var max_frame_size: Vector2
 
-	for frame: SparrowAtlasFrame in filtered:
+	for frame: SpritesheetAtlasFrame in filtered:
 		if frame.offset.size.x > max_frame_size.x:
 			max_frame_size.x = frame.offset.size.x
 		if frame.offset.size.y > max_frame_size.y:
 			max_frame_size.y = frame.offset.size.y
 
-	for frame: SparrowAtlasFrame in filtered:
+	for frame: SpritesheetAtlasFrame in filtered:
 		# hopefully, this should fix some really weird edge cases
 		# with improper frame width and frame heights!!! :3
 		if frame.offset.size.x < max_frame_size.x:
@@ -67,7 +67,7 @@ static func add_symbol_to_frames(
 
 
 static func add_frame_to_frames(
-	frame: SparrowAtlasFrame,
+	frame: SpritesheetAtlasFrame,
 	sprite_frames: SpriteFrames,
 	symbol: String,
 	state: ExporterState,
@@ -85,7 +85,7 @@ static func add_frame_to_frames(
 		if not state.rotated_cache.has(frame.region):
 			# I really wish there was a better way of doing this
 			# but as far as I know there isn't one. (Part of the reason
-			# sparrow even exists as an option is so I could optimize
+			# spritesheet even exists as an option is so I could optimize
 			# this out lol)
 			if not is_instance_valid(state.image):
 				state.image = state.atlas.texture.get_image()
@@ -111,6 +111,6 @@ static func add_frame_to_frames(
 
 
 class ExporterState extends RefCounted:
-	var atlas: SparrowAtlas
+	var atlas: SpritesheetAtlas
 	var image: Image
 	var rotated_cache: Dictionary[Rect2, AtlasTexture]

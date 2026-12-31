@@ -18,6 +18,9 @@ extends Node2D
 ## [b]Note:[/b] This is equivalent to [signal AnimatedSprite2D.animation_changed].
 signal symbol_changed
 
+## Emitted when [member frame_label] changes.
+signal frame_label_changed
+
 ## Emitted when the animation reaches the end, or the start if it is played in reverse. When the animation finishes, it pauses the playback.
 ## [br][br]
 ## [b]Note:[/b] This signal is not emitted if an animation is looping.
@@ -73,6 +76,18 @@ signal symbol_library_changed
 			symbol = value
 			symbol_changed.emit()
 			frame = 0
+			notify_property_list_changed()
+			_queue_redraw()
+
+## The current frame label from the [member symbol].
+## If this value is changed, the [member frame] counter and the
+## [member frame_progress] are reset.
+@export var frame_label := &"":
+	set(value):
+		if frame_label != value:
+			frame_label = value
+			frame_label_changed.emit()
+			frame = 0
 			_queue_redraw()
 
 ## The displayed animation frame's index. Setting this property also resets [member frame_progress].
@@ -100,7 +115,14 @@ signal symbol_library_changed
 @export var loop := false
 
 ## The key of the symbol to play when the scene loads. (Empty to play nothing)
-@export var autoplay: StringName = &""
+@export var autoplay: StringName = &"":
+	set(value):
+		if autoplay != value:
+			autoplay = value
+			notify_property_list_changed()
+
+## The key of the frame label to play when the scene loads. (Empty to play nothing)
+@export var autoplay_label: StringName = &""
 
 @export_group("Offset")
 
@@ -161,7 +183,7 @@ var _frame_progress: float = 0.0
 var _frame: int = 0:
 	set(value):
 		if is_instance_valid(_current_library):
-			value = clampi(value, 0, maxi(get_symbol_length() - 1, 0))
+			value = clampi(value, 0, maxi(get_animation_length() - 1, 0))
 
 		if _frame != value:
 			_frame = value
@@ -185,12 +207,15 @@ func _notification(what: int) -> void:
 
 			if (not autoplay.is_empty()) and not Engine.is_editor_hint():
 				play(&"" if autoplay == &" " else autoplay)
+			if (not autoplay_label.is_empty()) and not Engine.is_editor_hint():
+				frame_label = &"" if autoplay_label == &" " else autoplay_label
 
 		NOTIFICATION_READY:
 			_last_backbuffer_transform = _get_backbuffer_transform()
 			_last_var_setup(&"self_modulate")
 			_last_var_setup(&"material")
 			_last_var_setup(&"light_mask")
+			_last_var_setup(&"visibility_layer")
 			_process_animation(0.0)
 
 		NOTIFICATION_EXIT_TREE:
@@ -227,11 +252,12 @@ func _validate_property(property: Dictionary) -> void:
 			property.hint = PROPERTY_HINT_PLACEHOLDER_TEXT
 			property.hint_string = "Name or Prefix"
 
-			if not (
-				is_instance_valid(_current_library) and
-				not _current_library.has_symbols_with_commas
-			):
+			if not _current_library:
 				return
+			if is_instance_valid(_current_library) and _current_library.has_symbols_with_commas:
+				return
+
+			property.hint_string = "No symbols found"
 
 			var symbols := _current_library.get_symbol_list()
 			if symbols.is_empty():
@@ -239,6 +265,27 @@ func _validate_property(property: Dictionary) -> void:
 
 			property.hint = PROPERTY_HINT_ENUM
 			property.hint_string = AnimateSymbolLibrary.format_symbol_list(symbols)
+		"frame_label", "autoplay_label":
+			property.hint = PROPERTY_HINT_PLACEHOLDER_TEXT
+			property.hint_string = "Label name (may not work)"
+
+			if not _current_library:
+				return
+			if is_instance_valid(_current_library) and _current_library.has_frame_labels_with_commas:
+				return
+
+			property.hint_string = "No labels found"
+
+			var key := symbol
+			if property.name == "autoplay_label" and autoplay != &"":
+				key = autoplay
+
+			var frame_labels := _current_library.get_frame_label_list(key)
+			if frame_labels.is_empty():
+				return
+
+			property.hint = PROPERTY_HINT_ENUM
+			property.hint_string = AnimateSymbolLibrary.format_symbol_list(frame_labels)
 		"symbol_library_index":
 			property.hint_string = ""
 
@@ -283,6 +330,19 @@ func play(symbol_name: StringName = &"", from_end: bool = false) -> void:
 		symbol = symbol_name
 
 
+## Sets [member frame_label] to [param label] and plays from current animation.
+func play_label(label: StringName = &"", from_end: bool = false) -> void:
+	playing = true
+
+	if frame_label != label:
+		if from_end:
+			frame = maxi(get_animation_length(symbol, label) - 1, 0)
+		else:
+			frame = 0
+
+		frame_label = label
+
+
 ## Pauses the currently playing animation.
 ## The [member frame] and [member frame_progress] will be kept and calling [method play] without
 ## arguments will resume the animation from the current playback position.
@@ -324,6 +384,22 @@ func get_symbol_length(symbol_name: StringName = &"") -> int:
 		return 0
 
 
+## Convenient function to get the length of an animation with both symbol name and frame label.
+func get_animation_length(symbol_name: StringName = &"", label: StringName = &"") -> int:
+	if not is_instance_valid(_current_library):
+		return 0
+
+	if symbol_name.is_empty():
+		symbol_name = symbol
+	if label.is_empty():
+		label = frame_label
+
+	if not _current_library.has_frame_label(symbol_name, label):
+		return _current_library.get_symbol_length(symbol_name)
+	else:
+		return _current_library.get_frame_label_length(symbol_name, label)
+
+
 ## If there is a valid [AnimateSymbolLibrary] active this function caches the data
 ## from the library using [method AnimateSymbolLibrary.cache].
 func cache_current() -> void:
@@ -335,7 +411,7 @@ func cache_current() -> void:
 ## from the library using [method AnimateSymbolLibrary.parse].
 func reparse_current() -> void:
 	if is_instance_valid(_current_library):
-		_current_library.parse()
+		_current_library.parse(true)
 
 
 func _connect_to_library(library: AnimateSymbolLibrary) -> void:
@@ -449,7 +525,6 @@ func _process_animation(delta: float) -> void:
 
 	var frames_per_second := _current_library.get_framerate()
 	var seconds_per_frame := 1.0 / frames_per_second
-
 	while _frame_progress >= 1.0:
 		var frames_added := int(signf(speed_scale))
 		_frame_progress -= 1.0
@@ -457,7 +532,7 @@ func _process_animation(delta: float) -> void:
 		if frames_added == 0:
 			continue
 
-		var animation_length := get_symbol_length()
+		var animation_length := get_animation_length()
 		var length_index := maxi(animation_length - 1, 0)
 		if loop:
 			var looped := (
@@ -465,12 +540,7 @@ func _process_animation(delta: float) -> void:
 				_frame + frames_added < 0
 			)
 
-			_frame = wrapi(
-				_frame + frames_added,
-				0,
-				animation_length,
-			)
-
+			_frame = wrapi(_frame + frames_added, 0, animation_length)
 			if looped:
 				animation_looped.emit()
 		else:
@@ -479,12 +549,7 @@ func _process_animation(delta: float) -> void:
 				frame + frames_added >= length_index
 			)
 
-			_frame = clampi(
-				_frame + frames_added,
-				0,
-				length_index,
-			)
-
+			_frame = clampi(_frame + frames_added, 0, length_index)
 			if finished:
 				_frame_progress = 0.0
 				playing = false

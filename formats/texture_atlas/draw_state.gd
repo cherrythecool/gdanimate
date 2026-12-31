@@ -106,6 +106,7 @@ func _apply_item_parameters(rid: RID) -> void:
 	item_color_matrix = color_matrix
 	item_bounding_box = Rect2()
 
+	RenderingServer.canvas_item_set_interpolated(rid, false)
 	RenderingServer.canvas_item_set_draw_behind_parent(rid, false)
 
 	var material := get_material(blend_mode)

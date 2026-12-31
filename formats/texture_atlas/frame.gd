@@ -3,6 +3,7 @@ class_name TextureAtlasFrame
 extends Resource
 
 
+@export var label: StringName = ""
 @export var starting_index: int = 0
 @export var duration: int = 0
 @export var elements: Array[TextureAtlasFrameElement] = []
@@ -12,6 +13,7 @@ static func parse(frame: Dictionary, optimized: bool) -> TextureAtlasFrame:
 	var parsed := TextureAtlasFrame.new()
 	parsed.starting_index = frame.get("I" if optimized else "index")
 	parsed.duration = frame.get("DU" if optimized else "duration")
+	parsed.label = StringName(frame.get("N" if optimized else "name", ""))
 
 	var elements: Array = frame.get("E" if optimized else "elements", [])
 	for element: Dictionary in elements:

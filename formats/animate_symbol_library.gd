@@ -8,10 +8,11 @@ signal redraw_requested
 signal symbols_changed
 signal path_changed
 
-@export_tool_button("Parse", "Reload") var _parse_button := parse
+@export_tool_button("Reparse", "Reload") var _parse_button := parse.bind(true)
 @export_tool_button("Cache", "Save") var _cache_button := cache
 
 @export_storage var has_symbols_with_commas := false
+@export_storage var has_frame_labels_with_commas := false
 
 
 static func format_symbol_list(symbols: PackedStringArray) -> String:
@@ -30,17 +31,17 @@ static func sort_alphabetically(a: Variant, b: Variant) -> bool:
 		return a < b
 
 
-static func string_has_no_commas(string: String) -> bool:
-	return not string.contains(",")
+static func string_has_commas(string: String) -> bool:
+	return string.contains(",")
 
 
 static func check_symbols_have_commas(symbols: PackedStringArray) -> bool:
 	var symbols_array := Array(symbols)
-	return symbols_array.all(string_has_no_commas)
+	return symbols_array.any(string_has_commas)
 
 
 @abstract
-func parse() -> void
+func parse(reparse: bool = false) -> void
 
 
 @abstract
@@ -77,3 +78,15 @@ func get_symbol_rect(key: StringName) -> Rect2
 
 @abstract
 func has_symbol(symbol: StringName) -> bool
+
+
+@abstract
+func get_frame_label_list(symbol: StringName) -> PackedStringArray
+
+
+@abstract
+func get_frame_label_length(symbol: StringName, label: StringName) -> int
+
+
+@abstract
+func has_frame_label(symbol: StringName, label: StringName) -> bool

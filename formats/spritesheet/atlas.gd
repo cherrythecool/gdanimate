@@ -34,23 +34,24 @@ var _internal_frames_cache: Dictionary[String, Array]
 var _internal_bounding_cache: Dictionary[String, Rect2]
 
 
-func parse() -> void:
+func parse(reparse: bool = false) -> void:
 	has_symbols_with_commas = false
 	frames.clear()
 	symbols.clear()
 	_internal_frames_cache.clear()
 	_internal_bounding_cache.clear()
 
-	var cache_path: String = "%s_cached.res" % [source_path.get_basename()]
-	if ResourceLoader.exists(cache_path, "SpritesheetAtlas"):
-		var cached: SpritesheetAtlas = load(cache_path)
-		framerate = cached.framerate
-		frames = cached.frames
-		texture = cached.texture
-		symbols = cached.symbols
-		check_symbols_have_commas(symbols)
-		symbols_changed.emit()
-		return
+	if not reparse:
+		var cache_path: String = "%s_cached.res" % [source_path.get_basename()]
+		if ResourceLoader.exists(cache_path, "SpritesheetAtlas"):
+			var cached: SpritesheetAtlas = load(cache_path)
+			framerate = cached.framerate
+			frames = cached.frames
+			texture = cached.texture
+			symbols = cached.symbols
+			check_symbols_have_commas(symbols)
+			symbols_changed.emit()
+			return
 
 	if not FileAccess.file_exists(source_path):
 		printerr("Failed to find spritesheet at path \"%s\"!" % [source_path])
@@ -72,7 +73,8 @@ func parse() -> void:
 		if not symbols.has(array[0]):
 			symbols.push_back(array[0])
 
-	check_symbols_have_commas(symbols)
+	has_symbols_with_commas = check_symbols_have_commas(symbols)
+	has_frame_labels_with_commas = false
 	symbols_changed.emit()
 
 
@@ -162,6 +164,18 @@ func get_symbol_rect(symbol: StringName) -> Rect2:
 		_internal_bounding_cache[symbol] = bounding
 
 	return _internal_bounding_cache[symbol]
+
+
+func get_frame_label_list(symbol: StringName) -> PackedStringArray:
+	return []
+
+
+func get_frame_label_length(symbol: StringName, label: StringName) -> int:
+	return 0
+
+
+func has_frame_label(symbol: StringName, label: StringName) -> bool:
+	return false
 
 
 func export() -> void:

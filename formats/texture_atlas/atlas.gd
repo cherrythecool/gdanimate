@@ -72,6 +72,15 @@ const MATERIAL_LIST: Array[StringName] = [
 			clip_texture_uvs = v
 			redraw_requested.emit()
 
+## Flips sprite after doing centering, offset, and other calculations. Can be desirable if there
+## are offsets that make the more "technically accurate" flipping method flip not based on the
+## center of the sprite.
+@export var flip_after_offsets: bool = false:
+	set(v):
+		if flip_after_offsets != v:
+			flip_after_offsets = v
+			redraw_requested.emit()
+
 ## Uses a simpler form of rendering the atlas that takes less time but doesn't support
 ## more "advanced" features like Blend Modes, Masking, etc.[br][br]
 ## Use if you need better performance (usually with a lot of TAs at once)
@@ -180,15 +189,18 @@ func _get_property_list() -> Array[Dictionary]:
 	return properties
 
 
-func parse() -> void:
+func parse(reparse: bool = false) -> void:
 	redraw_requested.emit()
 
-	var cache_path := "%s/Animation_cached.res" % [folder]
-	if ResourceLoader.exists(cache_path):
-		var cached: Resource = load(cache_path)
-		if is_instance_valid(cached) and cached is TextureAtlasCache:
-			cached.apply_to_atlas(self)
-			return
+	if not reparse:
+		var cache_path := "%s/Animation_cached.res" % [folder]
+		if ResourceLoader.exists(cache_path):
+			var cached: Resource = load(cache_path)
+			if is_instance_valid(cached) and cached is TextureAtlasCache:
+				cached.apply_to_atlas(self)
+				has_symbols_with_commas = check_symbols_have_commas(get_symbol_list())
+				symbols_changed.emit()
+				return
 
 	symbols.clear()
 	spritemap.clear()
@@ -202,6 +214,9 @@ func parse() -> void:
 	_load_animation()
 	_calculate_rects()
 
+	has_symbols_with_commas = check_symbols_have_commas(get_symbol_list())
+	symbols_changed.emit()
+
 
 func cache() -> void:
 	TextureAtlasCache.save_from_atlas(self)
@@ -210,24 +225,24 @@ func cache() -> void:
 func draw_2d(target: AnimateSymbol2D) -> void:
 	target._cached_rects.clear()
 
-	var symbol: StringName = target.symbol
-	var use_stage: bool = not symbols.has(target.symbol)
-	if use_stage and not stage_symbol.is_empty():
-		symbol = stage_symbol
-
+	var symbol := _get_symbol_full(target.symbol)
 	if not symbols.has(symbol):
 		target._clear_canvas_item(true)
 		return
 
 	var transform := _get_transform_2d(target)
 	var target_item := target.get_canvas_item()
+	var frame := target.frame
+	if has_frame_label(symbol, target.frame_label):
+		frame += symbols[symbol].frame_labels[target.frame_label].start_index
+
 	match render_mode:
 		"Performance":
 			target._clear_canvas_item(true)
 			_internal_materials.clear()
 			_draw_2d_performance(
 				symbols[symbol],
-				target.frame,
+				frame,
 				transform,
 				target.self_modulate,
 				target_item,
@@ -271,7 +286,7 @@ func draw_2d(target: AnimateSymbol2D) -> void:
 
 			_draw_2d_full(
 				symbols[symbol],
-				target.frame,
+				frame,
 				state,
 				root_item,
 			)
@@ -303,24 +318,58 @@ func get_symbol_list() -> PackedStringArray:
 
 
 func get_symbol_length(key: StringName) -> int:
-	if key == &" " or key.is_empty():
-		key = stage_symbol
-
-	if symbols.has(key):
-		return symbols[key].length
+	var symbol := _get_symbol_full(key)
+	if has_symbol(symbol):
+		return symbols[symbol].length
 	else:
 		return 0
 
 
 func get_symbol_rect(key: StringName) -> Rect2:
-	if not symbols.has(key):
+	var symbol := _get_symbol_full(key)
+	if not has_symbol(key):
 		return Rect2()
 	else:
 		return symbols[key].rect
 
 
 func has_symbol(symbol: StringName) -> bool:
-	return symbols.has(symbol)
+	return symbol in symbols
+
+
+func get_frame_label_list(symbol: StringName) -> PackedStringArray:
+	var key := _get_symbol_full(symbol)
+	if not has_symbol(key):
+		return []
+	else:
+		return symbols[key].frame_labels.keys()
+
+
+func get_frame_label_length(symbol: StringName, label: StringName) -> int:
+	var key := _get_symbol_full(symbol)
+	if not has_frame_label(symbol, label):
+		return 0
+	else:
+		return symbols[key].frame_labels[label].length
+
+
+func has_frame_label(symbol: StringName, label: StringName) -> bool:
+	var key := _get_symbol_full(symbol)
+	if not has_symbol(key):
+		return false
+	else:
+		return label in symbols[key].frame_labels
+
+
+func _get_symbol_full(symbol: StringName) -> StringName:
+	var use_stage := not has_symbol(symbol)
+	if use_stage and not stage_symbol.is_empty():
+		symbol = stage_symbol
+
+	if not has_symbol(symbol):
+		return &""
+	else:
+		return symbol
 
 
 func _draw_2d_performance(
@@ -492,12 +541,13 @@ func _get_transform_2d(target: AnimateSymbol2D) -> Transform2D:
 		-rect.position - (rect.size / 2.0),
 	)
 
-	transform = transform.scaled(
-		Vector2(
-			-1.0 if target.flip_h else 1.0,
-			-1.0 if target.flip_v else 1.0,
+	if not flip_after_offsets:
+		transform = transform.scaled(
+			Vector2(
+				-1.0 if target.flip_h else 1.0,
+				-1.0 if target.flip_v else 1.0,
+			)
 		)
-	)
 
 	if not target.centered:
 		transform = transform.translated(
@@ -508,6 +558,15 @@ func _get_transform_2d(target: AnimateSymbol2D) -> Transform2D:
 		transform *= stage_transform
 
 	transform = transform.translated(target.offset)
+
+	if flip_after_offsets:
+		transform = transform.scaled(
+			Vector2(
+				-1.0 if target.flip_h else 1.0,
+				-1.0 if target.flip_v else 1.0,
+			)
+		)
+
 	return transform
 
 

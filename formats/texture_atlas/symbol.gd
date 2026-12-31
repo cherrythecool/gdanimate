@@ -7,6 +7,7 @@ extends Resource
 @export var layers_draw_order: Array = []
 @export var length: int = 0
 @export var rect := Rect2()
+@export var frame_labels: Dictionary[StringName, TextureAtlasFrameLabel] = {}
 
 
 static func parse(symbol: Dictionary, optimized: bool) -> TextureAtlasSymbol:
@@ -27,6 +28,19 @@ static func parse(symbol: Dictionary, optimized: bool) -> TextureAtlasSymbol:
 		parsed_symbol.layers.push_back(parsed_layer)
 
 	parsed_symbol.layers_draw_order = range(parsed_symbol.layers.size() - 1, -1, -1)
+
+	for layer: TextureAtlasLayer in parsed_symbol.layers:
+		for frame: TextureAtlasFrame in layer.frames:
+			if frame.label.is_empty():
+				continue
+			if parsed_symbol.frame_labels.has(frame.label):
+				continue
+
+			var parsed_label := TextureAtlasFrameLabel.new()
+			parsed_label.start_index = frame.starting_index
+			parsed_label.length = frame.duration
+			parsed_symbol.frame_labels[frame.label] = parsed_label
+
 	return parsed_symbol
 
 

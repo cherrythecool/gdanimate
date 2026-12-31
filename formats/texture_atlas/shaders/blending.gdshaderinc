@@ -31,22 +31,40 @@ instance uniform int blend_mode : hint_enum(
 ) = 10;
 
 // most from https://godotshaders.com/snippet/blending-modes/
-#define __BLEND__(MODE, CALCULATION) if (blend_mode == MODE) {\
-	color.rgb = CALCULATION;\
-}
-
 vec4 apply_blend_mode(vec4 color, vec4 screen_color) {
 	if (blend_mode != BLEND_NORMAL) {
-		__BLEND__(BLEND_ADD, blend_additive(color.rgb, screen_color.rgb))
-		__BLEND__(BLEND_DARKEN, blend_darken(color.rgb, screen_color.rgb))
-		__BLEND__(BLEND_DIFFERENCE, blend_difference(color.rgb, screen_color.rgb))
-		__BLEND__(BLEND_HARD_LIGHT, blend_overlay(color.rgb, screen_color.rgb))
-		__BLEND__(BLEND_INVERT, blend_invert(screen_color.rgb))
-		__BLEND__(BLEND_LIGHTEN, blend_lighten(color.rgb, screen_color.rgb))
-		__BLEND__(BLEND_MULTIPLY, blend_multiply(color.rgb, screen_color.rgb))
-		__BLEND__(BLEND_OVERLAY, blend_overlay(screen_color.rgb, color.rgb))
-		__BLEND__(BLEND_SCREEN, blend_screen(color.rgb, screen_color.rgb))
-		__BLEND__(BLEND_SUBTRACT, blend_subtract(screen_color.rgb, color.rgb))
+		switch (blend_mode) {
+			case BLEND_ADD:
+				color.rgb = blend_additive(color.rgb, screen_color.rgb);
+				break;
+			case BLEND_DARKEN:
+				color.rgb = blend_darken(color.rgb, screen_color.rgb);
+				break;
+			case BLEND_DIFFERENCE:
+				color.rgb = blend_difference(color.rgb, screen_color.rgb);
+				break;
+			case BLEND_HARD_LIGHT:
+				color.rgb = blend_overlay(color.rgb, screen_color.rgb);
+				break;
+			case BLEND_INVERT:
+				color.rgb = blend_invert(screen_color.rgb);
+				break;
+			case BLEND_LIGHTEN:
+				color.rgb = blend_lighten(color.rgb, screen_color.rgb);
+				break;
+			case BLEND_MULTIPLY:
+				color.rgb = blend_multiply(color.rgb, screen_color.rgb);
+				break;
+			case BLEND_OVERLAY:
+				color.rgb = blend_overlay(screen_color.rgb, color.rgb);
+				break;
+			case BLEND_SCREEN:
+				color.rgb = blend_screen(color.rgb, screen_color.rgb);
+				break;
+			case BLEND_SUBTRACT:
+				color.rgb = blend_subtract(screen_color.rgb, color.rgb);
+				break;
+		}
 	}
 
 	return color;

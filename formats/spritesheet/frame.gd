@@ -50,7 +50,7 @@ static func get_filtered_frames(
 		)
 
 
-func draw_2d(canvas_item: RID, texture: Texture2D, draw_offset: Vector2) -> void:
+func draw_2d(canvas_item: RID, texture: Texture2D, draw_offset: Vector2, scale: Vector2) -> void:
 	draw_offset -= offset.position
 
 	if rotated:
@@ -77,7 +77,7 @@ func draw_2d(canvas_item: RID, texture: Texture2D, draw_offset: Vector2) -> void
 		canvas_item,
 		Rect2(
 			Vector2.ZERO,
-			region.size,
+			region.size * scale,
 		),
 		texture,
 		region,

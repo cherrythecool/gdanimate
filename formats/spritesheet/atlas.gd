@@ -41,7 +41,7 @@ func parse() -> void:
 	_internal_frames_cache.clear()
 	_internal_bounding_cache.clear()
 
-	var cache_path: String = "%s.res" % [source_path.get_basename()]
+	var cache_path: String = "%s_cached.res" % [source_path.get_basename()]
 	if ResourceLoader.exists(cache_path, "SpritesheetAtlas"):
 		var cached: SpritesheetAtlas = load(cache_path)
 		framerate = cached.framerate
@@ -77,16 +77,22 @@ func parse() -> void:
 
 
 func cache() -> void:
-	var resource_path := "%s.res" % [source_path.get_basename()]
-	take_over_path(resource_path)
-	ResourceSaver.save(
+	var cache_path := "%s_cached.res" % [source_path.get_basename()]
+	if ResourceLoader.exists(cache_path) and not ResourceLoader.exists(cache_path, "SpritesheetAtlas"):
+		printerr("Refusing to cache over path '%s' that has resource of different type. Try renaming that cache file to something else!" % cache_path)
+		return
+
+	take_over_path(cache_path)
+	var error := ResourceSaver.save(
 		self,
-		resource_path,
-		(
-			ResourceSaver.FLAG_COMPRESS +
-			ResourceSaver.FLAG_REPLACE_SUBRESOURCE_PATHS
-		),
+		cache_path,
+		ResourceSaver.FLAG_COMPRESS + ResourceSaver.FLAG_REPLACE_SUBRESOURCE_PATHS,
 	)
+
+	if error != OK:
+		printerr("Error caching SpritesheetAtlas to path '%s' with error %s!" % [cache_path, error])
+	else:
+		print("Successfully cached SpritesheetAtlas to path '%s'" % cache_path)
 
 
 func draw_2d(target: AnimateSymbol2D) -> void:
@@ -106,7 +112,13 @@ func draw_2d(target: AnimateSymbol2D) -> void:
 	if target.centered:
 		offset -= get_symbol_rect(target.symbol).size / 2.0
 
-	spritesheet_frame.draw_2d(canvas_item, texture, offset)
+	var scale := Vector2.ONE
+	if target.flip_h:
+		scale.x *= -1
+	if target.flip_v:
+		scale.y *= -1
+
+	spritesheet_frame.draw_2d(canvas_item, texture, offset, scale)
 
 
 func update_2d(_target: AnimateSymbol2D) -> void:

@@ -381,6 +381,8 @@ func _draw_2d_performance(
 ) -> void:
 	for i: int in symbol.layers_draw_order:
 		var layer := symbol.layers[i]
+		if layer.visible == false:
+			continue
 		if not frame in layer.frame_range:
 			continue
 		if not layer.frame_indexes.has(frame):
@@ -388,6 +390,9 @@ func _draw_2d_performance(
 
 		var layer_frame := layer.frames[layer.frame_indexes[frame]]
 		for element: TextureAtlasFrameElement in layer_frame.elements:
+			if element.visible == false:
+				continue
+
 			if element is TextureAtlasSprite:
 				if element.key not in spritemap:
 					continue
@@ -428,6 +433,8 @@ func _draw_2d_full(
 
 	for i: int in symbol.layers_draw_order:
 		var layer := symbol.layers[i]
+		if layer.visible == false:
+			continue
 		if not frame in layer.frame_range:
 			continue
 		if not layer.frame_indexes.has(frame):
@@ -442,6 +449,9 @@ func _draw_2d_full(
 		var layer_frame := layer.frames[layer.frame_indexes[frame]]
 		var current_item: RID
 		for element: TextureAtlasFrameElement in layer_frame.elements:
+			if element.visible == false:
+				continue
+
 			current_item = state.get_current_item()
 
 			state.blend_mode = start_blend

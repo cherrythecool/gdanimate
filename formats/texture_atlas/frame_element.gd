@@ -5,6 +5,7 @@ extends Resource
 
 
 @export var rect := Rect2()
+@export var visible := true
 
 
 @abstract

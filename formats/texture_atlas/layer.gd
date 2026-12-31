@@ -4,6 +4,8 @@ extends Resource
 
 
 @export var name := &""
+@export var visible := true
+
 @export var frames: Array[TextureAtlasFrame] = []
 
 # Frame index in range -> index of frames array

@@ -11,7 +11,7 @@ extends Resource
 
 
 static func save_from_atlas(atlas: TextureAtlas) -> void:
-	var path := "%s/Animation.res" % atlas.folder
+	var path := "%s/Animation_cached.res" % atlas.folder
 
 	var cached := TextureAtlasCache.new()
 	cached.spritemap = atlas.spritemap
@@ -21,7 +21,7 @@ static func save_from_atlas(atlas: TextureAtlas) -> void:
 	cached.stage_transform = atlas.stage_transform
 	cached.take_over_path(path)
 
-	var flags := ResourceSaver.FLAG_COMPRESS | ResourceSaver.FLAG_CHANGE_PATH | ResourceSaver.FLAG_REPLACE_SUBRESOURCE_PATHS
+	var flags := ResourceSaver.FLAG_COMPRESS + ResourceSaver.FLAG_REPLACE_SUBRESOURCE_PATHS
 	var error := ResourceSaver.save(cached, path, flags)
 	if error != OK:
 		printerr("Error caching TextureAtlas to path '%s' with error %s!" % [path, error])

@@ -183,10 +183,10 @@ func _get_property_list() -> Array[Dictionary]:
 func parse() -> void:
 	redraw_requested.emit()
 
-	var cache_path := "%s/Animation.res" % [folder]
+	var cache_path := "%s/Animation_cached.res" % [folder]
 	if ResourceLoader.exists(cache_path):
-		var cached: TextureAtlasCache = load(cache_path)
-		if is_instance_valid(cached):
+		var cached: Resource = load(cache_path)
+		if is_instance_valid(cached) and cached is TextureAtlasCache:
 			cached.apply_to_atlas(self)
 			return
 

@@ -5,6 +5,7 @@ extends RefCounted
 
 var item_pool: Array[RID]
 var item_pool_index: int = 0
+var draw_index: int = 0
 
 var texture_filter: RenderingServer.CanvasItemTextureFilter
 var texture_repeat: RenderingServer.CanvasItemTextureRepeat
@@ -15,6 +16,7 @@ var materials: Dictionary[StringName, Material] = {}
 
 var backbuffer_transform := Transform2D.IDENTITY
 var local_transform := Transform2D.IDENTITY
+var item_to_root_transform := Transform2D.IDENTITY
 
 var bounding_box := Rect2()
 var item_bounding_box := Rect2()
@@ -32,13 +34,19 @@ var masked_items: Array[RID]
 
 var masker := false
 var item_masker := false
+var force_new_item := false
 
 
 func get_backbuffer_rect() -> Rect2:
 	if not Engine.is_editor_hint():
-		return backbuffer_transform * bounding_box
+		return backbuffer_transform * (item_to_root_transform * bounding_box)
 	else:
 		return Rect2()
+
+
+func next_draw_index() -> int:
+	draw_index += 1
+	return draw_index
 
 
 func blend_needs_backbuffer(blend: TextureAtlas.BlendMode) -> bool:
@@ -108,6 +116,8 @@ func _apply_item_parameters(rid: RID) -> void:
 
 	RenderingServer.canvas_item_set_interpolated(rid, false)
 	RenderingServer.canvas_item_set_draw_behind_parent(rid, false)
+	RenderingServer.canvas_item_set_use_parent_material(rid, false)
+	RenderingServer.canvas_item_set_transform(rid, Transform2D.IDENTITY)
 
 	var material := get_material(blend_mode)
 	RenderingServer.canvas_item_set_material(
@@ -139,6 +149,8 @@ func _apply_item_parameters(rid: RID) -> void:
 		)
 
 		item_bounding_box = bounding_box
+	else:
+		RenderingServer.canvas_item_set_copy_to_backbuffer(rid, false, Rect2())
 
 	color_matrix.apply_to_item(rid)
 

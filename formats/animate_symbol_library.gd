@@ -90,3 +90,10 @@ func get_frame_label_length(symbol: StringName, label: StringName) -> int
 
 @abstract
 func has_frame_label(symbol: StringName, label: StringName) -> bool
+
+
+## Synchronizes active [AnimateSymbolInstance] states on [param target] for the
+## current symbol and frame. Formats without nested symbol instances can leave
+## this unimplemented.
+func sync_symbol_instances(_target: AnimateSymbol2D) -> void:
+	pass

@@ -55,6 +55,7 @@ signal symbol_library_changed
 
 		if symbol_library_index != value:
 			symbol_library_index = value
+			_clear_symbol_instances()
 			symbol_library_changed.emit()
 			_clear_canvas_item_pool()
 			notify_property_list_changed()
@@ -74,6 +75,7 @@ signal symbol_library_changed
 	set(value):
 		if symbol != value:
 			symbol = value
+			_clear_symbol_instances()
 			symbol_changed.emit()
 			frame = 0
 			notify_property_list_changed()
@@ -199,6 +201,10 @@ var _canvas_item_pool: Array[RID]
 var _cached_rects: Dictionary[RID, Rect2]
 var _frame_dirty := false
 
+var _symbol_instances: Dictionary[String, AnimateSymbolInstance] = {}
+var _active_symbol_instance_paths: Array[String] = []
+var _symbol_instances_dirty := true
+
 
 func _notification(what: int) -> void:
 	match what:
@@ -219,7 +225,11 @@ func _notification(what: int) -> void:
 			_process_animation(0.0)
 
 		NOTIFICATION_EXIT_TREE:
+			_detach_symbol_instance_rids()
 			_clear_canvas_item(true)
+
+		NOTIFICATION_PREDELETE:
+			_clear_symbol_instances()
 
 		NOTIFICATION_PROCESS:
 			if _last_symbol_libraries != symbol_libraries:
@@ -414,6 +424,50 @@ func reparse_current() -> void:
 		_current_library.parse(true)
 
 
+## Returns all active [AnimateSymbolInstance] handles for the current frame in draw order.
+func get_all_symbol_instances() -> Array[AnimateSymbolInstance]:
+	_sync_symbol_instances()
+
+	var result: Array[AnimateSymbolInstance] = []
+	for path: String in _active_symbol_instance_paths:
+		var instance := _symbol_instances.get(path) as AnimateSymbolInstance
+		if instance != null:
+			result.push_back(instance)
+
+	return result
+
+
+## Returns active [AnimateSymbolInstance] handles for the current frame whose
+## [member AnimateSymbolInstance.symbol] is in [param symbol_names].
+## Returns an empty array if [param symbol_names] is empty.
+func get_symbol_instances(symbol_names: Array[StringName]) -> Array[AnimateSymbolInstance]:
+	if symbol_names.is_empty():
+		return []
+
+	_sync_symbol_instances()
+
+	var result: Array[AnimateSymbolInstance] = []
+	for path: String in _active_symbol_instance_paths:
+		var instance := _symbol_instances.get(path) as AnimateSymbolInstance
+		if instance != null and symbol_names.has(instance.symbol):
+			result.push_back(instance)
+
+	return result
+
+
+## Returns the [AnimateSymbolInstance] tracked at [param path], or [code]null[/code]
+## if no instance exists at that path on the current frame or with active overrides.
+func get_symbol_instance(path: String) -> AnimateSymbolInstance:
+	_sync_symbol_instances()
+	return _symbol_instances.get(path, null)
+
+
+## Clears all overrides on tracked [AnimateSymbolInstance]s.
+func reset_symbol_instances() -> void:
+	for instance: AnimateSymbolInstance in _symbol_instances.values():
+		instance.reset()
+
+
 func _connect_to_library(library: AnimateSymbolLibrary) -> void:
 	if not library.symbols_changed.is_connected(_on_symbols_changed):
 		library.symbols_changed.connect(_on_symbols_changed)
@@ -462,7 +516,79 @@ func _on_redraw_requested() -> void:
 
 func _queue_redraw() -> void:
 	_frame_dirty = true
+	_symbol_instances_dirty = true
 	queue_redraw()
+
+
+func _get_active_library() -> AnimateSymbolLibrary:
+	if is_instance_valid(_current_library):
+		return _current_library
+	if symbol_libraries.is_empty():
+		return null
+
+	var index := clampi(symbol_library_index, 0, symbol_libraries.size() - 1)
+	var library := symbol_libraries[index]
+	if is_instance_valid(library):
+		return library
+	return null
+
+
+func _sync_symbol_instances() -> void:
+	if not _symbol_instances_dirty:
+		return
+
+	_symbol_instances_dirty = false
+	var library := _get_active_library()
+	if is_instance_valid(library):
+		library.sync_symbol_instances(self)
+	else:
+		_begin_symbol_instance_sync()
+
+
+func _begin_symbol_instance_sync() -> void:
+	_active_symbol_instance_paths.clear()
+	for instance: AnimateSymbolInstance in _symbol_instances.values():
+		instance._active = false
+
+
+func _get_or_create_symbol_instance(path: String) -> AnimateSymbolInstance:
+	var instance := _symbol_instances.get(path) as AnimateSymbolInstance
+	if instance == null:
+		instance = AnimateSymbolInstance.new(self, path)
+		_symbol_instances[path] = instance
+	return instance
+
+
+func _get_tracked_symbol_instance(path: String) -> AnimateSymbolInstance:
+	return _symbol_instances.get(path, null)
+
+
+func _has_active_symbol_instance_rids() -> bool:
+	for instance: AnimateSymbolInstance in _symbol_instances.values():
+		if instance.has_canvas_item():
+			return true
+	return false
+
+
+func _detach_symbol_instance_rids() -> void:
+	for instance: AnimateSymbolInstance in _symbol_instances.values():
+		instance._detach_rid()
+		instance._active = false
+	_symbol_instances_dirty = true
+
+
+func _clear_symbol_instances() -> void:
+	for instance: AnimateSymbolInstance in _symbol_instances.values():
+		instance._free_rid()
+		instance._owner = null
+
+	_symbol_instances.clear()
+	_active_symbol_instance_paths.clear()
+	_symbol_instances_dirty = true
+
+
+func _on_symbol_instance_changed() -> void:
+	_queue_redraw()
 
 
 func _get_backbuffer_transform() -> Transform2D:
